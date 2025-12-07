@@ -16,7 +16,7 @@ export function ChatInputControls({
   return (
     <div className="flex">
       <ChatModeSelector />
-      {settings?.selectedChatMode === "agent" && (
+      {(settings?.selectedChatMode === "agent" || settings?.selectedChatMode === "chat_builder") && (
         <>
           <div className="w-1.5"></div>
           <McpToolsPicker />
