@@ -948,7 +948,7 @@ When image attachments are present, treat them as design references and extract 
           return fullResponse;
         };
 
-        if (settings.selectedChatMode === "agent") {
+        if (settings.selectedChatMode === "agent" || settings.selectedChatMode === "chat_builder") {
           const tools = await getMcpTools(event);
 
           const { fullStream } = await simpleStreamText({
@@ -965,7 +965,7 @@ When image attachments are present, treat them as design references and extract 
             },
             systemPromptOverride: constructSystemPrompt({
               aiRules: await readAiRules(getDyadAppPath(updatedChat.app.path)),
-              chatMode: "agent",
+              chatMode: settings.selectedChatMode,
               enableTurboEditsV2: false,
             }),
             files: files,
