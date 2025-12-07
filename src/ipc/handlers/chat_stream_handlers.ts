@@ -948,7 +948,7 @@ When image attachments are present, treat them as design references and extract 
           return fullResponse;
         };
 
-        if (settings.selectedChatMode === "agent" || settings.selectedChatMode === "chat_builder") {
+        if (settings.selectedChatMode === "agent") {
           const tools = await getMcpTools(event);
 
           const { fullStream } = await simpleStreamText({
@@ -988,6 +988,51 @@ When image attachments are present, treat them as design references and extract 
             role: "user",
             content: "OK.",
           });
+        } else if (settings.selectedChatMode === "chat_builder") {
+          // Verificar se o prompt contém #nome para ativar ferramentas MCP
+          const hasHashTag = /#\w+/.test(req.prompt);
+          
+          if (hasHashTag) {
+            const tools = await getMcpTools(event);
+
+            const { fullStream } = await simpleStreamText({
+              chatMessages: limitedHistoryChatMessages,
+              modelClient,
+              tools: {
+                ...tools,
+                "generate-code": {
+                  description:
+                    "ALWAYS use this tool whenever generating or editing code for the codebase.",
+                  inputSchema: z.object({}),
+                  execute: async () => "",
+                },
+              },
+              systemPromptOverride: constructSystemPrompt({
+                aiRules: await readAiRules(getDyadAppPath(updatedChat.app.path)),
+                chatMode: settings.selectedChatMode,
+                enableTurboEditsV2: false,
+              }),
+              files: files,
+              dyadDisableFiles: true,
+            });
+
+            const result = await processStreamChunks({
+              fullStream,
+              fullResponse,
+              abortController,
+              chatId: req.chatId,
+              processResponseChunkUpdate,
+            });
+            fullResponse = result.fullResponse;
+            chatMessages.push({
+              role: "assistant",
+              content: fullResponse,
+            });
+            chatMessages.push({
+              role: "user",
+              content: "OK.",
+            });
+          }
         }
 
         // When calling streamText, the messages need to be properly formatted for mixed content

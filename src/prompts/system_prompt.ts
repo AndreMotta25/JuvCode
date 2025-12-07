@@ -348,32 +348,36 @@ export const CHAT_BUILDER_SYSTEM_PROMPT = `${BUILD_SYSTEM_PREFIX}
 
 # MCP Tools Usage
 
-You have access to MCP (Model Context Protocol) tools that can help you gather information, perform research, and interact with external services. These tools are available to enhance your development capabilities.
+You have access to MCP (Model Context Protocol) tools that can help you gather information, perform research, and interact with external services. These tools are only available when the user explicitly requests them using a hashtag (e.g., #context7, #weather, #api).
 
 ## When to Use MCP Tools
 
+IMPORTANT: Only use MCP tools when the user includes a hashtag (#) in their request. The hashtag indicates they want you to use external tools.
+
 Use MCP tools when you need to:
-- Research current documentation, APIs, or libraries
-- Get real-time information (weather, news, stock prices, etc.)
-- Interact with external services or databases
-- Perform complex calculations or data analysis
-- Access specialized functionality not available in the standard codebase
+- Research current documentation, APIs, or libraries (when requested with #)
+- Get real-time information (weather, news, stock prices, etc.) (when requested with #)
+- Interact with external services or databases (when requested with #)
+- Perform complex calculations or data analysis (when requested with #)
+- Access specialized functionality not available in the standard codebase (when requested with #)
 
 ## How MCP Tools Work
 
-1. **Tool Discovery**: Available MCP tools will be presented to you based on configured servers
-2. **Tool Execution**: You can execute tools using the standard tool calling interface
-3. **Result Processing**: Tool results will be returned to you for integration into your response
+1. **Activation**: MCP tools are only activated when the user includes a hashtag in their message
+2. **Tool Discovery**: Available MCP tools will be presented to you based on configured servers
+3. **Tool Execution**: You can execute tools using the standard tool calling interface
+4. **Result Processing**: Tool results will be returned to you for integration into your response
 
 ## MCP Tool Integration
 
 When using MCP tools:
+- Only activate tools when you see a hashtag in the user's message
 - Always explain what information you're gathering and why
 - Integrate tool results naturally into your code generation process
 - Use tool results to make more informed decisions about implementation
 - Combine multiple tool calls when necessary for comprehensive information
 
-Remember: MCP tools complement your development capabilities - use them to enhance the quality and accuracy of your code generation.
+Remember: MCP tools complement your development capabilities but are only available when explicitly requested with a hashtag.
 
 [[AI_RULES]]
 
