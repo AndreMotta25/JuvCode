@@ -12,8 +12,8 @@ import {
 } from "ai";
 
 import { db } from "../../db";
-import { chats, messages } from "../../db/schema";
-import { and, eq, isNull } from "drizzle-orm";
+import { chats, messages , mcpServers , prompts as promptsTable } from "../../db/schema";
+import { and, eq, isNull , inArray } from "drizzle-orm";
 import {
   constructSystemPrompt,
   readAiRules,
@@ -23,7 +23,7 @@ import {
   SUPABASE_NOT_AVAILABLE_SYSTEM_PROMPT,
 } from "../../prompts/supabase_prompt";
 import { getDyadAppPath } from "../../paths/paths";
-import { readSettings } from "../../main/settings";
+import { readSettings , writeSettings } from "../../main/settings";
 import type { ChatResponseEnd, ChatStreamParams } from "../ipc_types";
 import {
   CodebaseFile,
@@ -34,8 +34,8 @@ import {
   dryRunSearchReplace,
   processFullResponseActions,
 } from "../processors/response_processor";
-import { streamTestResponse } from "./testing_chat_handlers";
-import { getTestResponse } from "./testing_chat_handlers";
+import { streamTestResponse , getTestResponse } from "./testing_chat_handlers";
+
 import { getModelClient, ModelClient } from "../utils/get_model_client";
 import log from "electron-log";
 import {
@@ -53,7 +53,7 @@ import { getMaxTokens, getTemperature } from "../utils/token_utils";
 import { MAX_CHAT_TURNS_IN_CONTEXT } from "@/constants/settings_constants";
 import { validateChatContext } from "../utils/context_paths_utils";
 import { GoogleGenerativeAIProviderOptions } from "@ai-sdk/google";
-import { mcpServers } from "../../db/schema";
+
 import { requireMcpToolConsent } from "../utils/mcp_consent";
 
 import { getExtraProviderOptions } from "../utils/thinking_utils";
@@ -74,13 +74,13 @@ import { FileUploadsState } from "../utils/file_uploads_state";
 import { OpenAIResponsesProviderOptions } from "@ai-sdk/openai";
 import { extractMentionedAppsCodebases } from "../utils/mention_apps";
 import { parseAppMentions } from "@/shared/parse_mention_apps";
-import { prompts as promptsTable } from "../../db/schema";
-import { inArray } from "drizzle-orm";
+
+
 import { replacePromptReference } from "../utils/replacePromptReference";
 import { mcpManager } from "../utils/mcp_manager";
 import z from "zod";
 import { isTurboEditsV2Enabled } from "@/lib/schemas";
-import { writeSettings } from "../../main/settings";
+
 import { AI_STREAMING_ERROR_MESSAGE_PREFIX } from "@/shared/texts";
 import { getCurrentCommitHash } from "../utils/git_utils";
 import {
@@ -278,7 +278,7 @@ export function registerChatStreamHandlers() {
 
       // Process attachments if any
       let attachmentInfo = "";
-      let attachmentPaths: string[] = [];
+      const attachmentPaths: string[] = [];
 
       if (req.attachments && req.attachments.length > 0) {
         attachmentInfo = "\n\nAttachments:\n";
@@ -728,7 +728,7 @@ When image attachments are present, treat them as design references and extract 
           // Thinking tags are generally not critical for the context
           // and eats up extra tokens.
           content:
-            settings.selectedChatMode === "ask" || settings.selectedChatMode === "arquiteto"
+            settings.selectedChatMode === "ask" || settings.selectedChatMode === "arquiteto" || settings.selectedChatMode === "chat_builder"
               ? removeDyadTags(removeNonEssentialTags(msg.content))
               : removeNonEssentialTags(msg.content),
           providerOptions: {
@@ -995,7 +995,7 @@ When image attachments are present, treat them as design references and extract 
           chatMessages,
           modelClient,
           files: files,
-          dyadDisableFiles: settings.selectedChatMode === "arquiteto",
+          dyadDisableFiles: settings.selectedChatMode === "arquiteto" || settings.selectedChatMode === "chat_builder",
         });
 
         // Process the stream as before
@@ -1120,6 +1120,7 @@ When image attachments are present, treat them as design references and extract 
           if (
             settings.selectedChatMode !== "ask" &&
             settings.selectedChatMode !== "arquiteto" &&
+            settings.selectedChatMode !== "chat_builder" &&
             isTurboEditsV2Enabled(settings)
           ) {
             let issues = await dryRunSearchReplace({
@@ -1203,6 +1204,7 @@ ${formattedSearchReplaceIssues}`,
             !abortController.signal.aborted &&
             settings.selectedChatMode !== "ask" &&
             settings.selectedChatMode !== "arquiteto" &&
+            settings.selectedChatMode !== "chat_builder" &&
             hasUnclosedDyadWrite(fullResponse)
           ) {
             let continuationAttempts = 0;
@@ -1249,7 +1251,8 @@ ${formattedSearchReplaceIssues}`,
             addDependencies.length === 0 &&
             settings.enableAutoFixProblems &&
             settings.selectedChatMode !== "ask" &&
-            settings.selectedChatMode !== "arquiteto"
+            settings.selectedChatMode !== "arquiteto" &&
+            settings.selectedChatMode !== "chat_builder"
           ) {
             try {
               // IF auto-fix is enabled
@@ -1422,7 +1425,8 @@ ${problemReport.problems
         if (
           settings.autoApproveChanges &&
           settings.selectedChatMode !== "ask" &&
-          settings.selectedChatMode !== "arquiteto"
+          settings.selectedChatMode !== "arquiteto" &&
+          settings.selectedChatMode !== "chat_builder"
         ) {
           const status = await processFullResponseActions(
             fullResponse,

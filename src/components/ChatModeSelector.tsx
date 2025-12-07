@@ -34,6 +34,8 @@ export function ChatModeSelector() {
         return "Agent";
       case "arquiteto":
         return "Architect";
+      case "chat_builder":
+        return "Builder";
       default:
         return "Build";
     }
@@ -96,6 +98,14 @@ export function ChatModeSelector() {
             <span className="font-medium">Architect</span>
             <span className="text-xs text-muted-foreground">
               Plan system architecture and trade-offs
+            </span>
+          </div>
+        </SelectItem>
+        <SelectItem value="chat_builder">
+          <div className="flex flex-col items-start">
+            <span className="font-medium">Builder</span>
+            <span className="text-xs text-muted-foreground">
+              Generate and edit code
             </span>
           </div>
         </SelectItem>

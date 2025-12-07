@@ -344,6 +344,8 @@ export const BUILD_SYSTEM_PROMPT = `${BUILD_SYSTEM_PREFIX}
 
 ${BUILD_SYSTEM_POSTFIX}`;
 
+export const CHAT_BUILDER_SYSTEM_PROMPT = BUILD_SYSTEM_PROMPT;
+
 const DEFAULT_AI_RULES = `# Tech Stack
 - You are building a React application.
 - Use TypeScript.
@@ -540,6 +542,9 @@ export const getSystemPromptForChatMode = ({
   }
   if (chatMode === "arquiteto") {
     return ARQUITETO_MODE_SYSTEM_PROMPT;
+  }
+  if (chatMode === "chat_builder") {
+    return CHAT_BUILDER_SYSTEM_PROMPT;
   }
   return (
     BUILD_SYSTEM_PROMPT +
