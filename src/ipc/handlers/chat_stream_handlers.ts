@@ -728,8 +728,10 @@ When image attachments are present, treat them as design references and extract 
           // Thinking tags are generally not critical for the context
           // and eats up extra tokens.
           content:
-            settings.selectedChatMode === "ask" || settings.selectedChatMode === "arquiteto" || settings.selectedChatMode === "chat_builder"
+            settings.selectedChatMode === "ask" || settings.selectedChatMode === "arquiteto"
               ? removeDyadTags(removeNonEssentialTags(msg.content))
+              : settings.selectedChatMode === "chat_builder"
+              ? removeDyadTagsExceptThinking(removeNonEssentialTags(msg.content))
               : removeNonEssentialTags(msg.content),
           providerOptions: {
             "dyad-engine": {
@@ -1690,6 +1692,26 @@ export function removeProblemReportTags(text: string): string {
 export function removeDyadTags(text: string): string {
   const dyadRegex = /<dyad-[^>]*>[\s\S]*?<\/dyad-[^>]*>/g;
   return text.replace(dyadRegex, "").trim();
+}
+
+export function removeDyadTagsExceptThinking(text: string): string {
+  // Remove all dyad tags except thinking tags
+  const dyadRegex = /<dyad-(?!thinking)[^>]*>[\s\S]*?<\/dyad-(?!thinking)[^>]*>/g;
+  let result = text.replace(dyadRegex, "");
+  
+  // Also preserve <think> tags
+  const thinkRegex = /<think>[\s\S]*?<\/think>/g;
+  const thinkMatches = text.match(thinkRegex) || [];
+  
+  // Remove all <think> tags from the result first
+  result = result.replace(/<think>[\s\S]*?<\/think>/g, "");
+  
+  // Add back the original <think> tags
+  thinkMatches.forEach(match => {
+    result += match;
+  });
+  
+  return result.trim();
 }
 
 export function hasUnclosedDyadWrite(text: string): boolean {

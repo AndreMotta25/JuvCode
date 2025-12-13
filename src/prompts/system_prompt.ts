@@ -346,6 +346,8 @@ ${BUILD_SYSTEM_POSTFIX}`;
 
 export const CHAT_BUILDER_SYSTEM_PROMPT = `${BUILD_SYSTEM_PREFIX}
 
+${THINKING_PROMPT}
+
 # MCP Tools Usage
 
 You have access to MCP (Model Context Protocol) tools that can help you gather information, perform research, and interact with external services. These tools are only available when the user explicitly requests them using a hashtag (e.g., #context7, #weather, #api).
