@@ -843,6 +843,27 @@ export function registerAppHandlers() {
       });
     },
   );
+
+  ipcMain.handle(
+    "app:get-scripts",
+    async (
+      event: Electron.IpcMainInvokeEvent,
+      { appId }: { appId: number },
+    ): Promise<{ [key: string]: string }> => {
+      const app = await db.query.apps.findFirst({ where: eq(apps.id, appId) });
+      if (!app) throw new Error("App not found");
+      const appPath = getDyadAppPath(app.path);
+      const pkgPath = path.join(appPath, "package.json");
+      if (!fs.existsSync(pkgPath)) return {};
+      try {
+        const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
+        return pkg?.scripts || {};
+      } catch (e) {
+        return {};
+      }
+    },
+  );
+
   ipcMain.handle(
     "read-app-file",
     async (_, { appId, filePath }: { appId: number; filePath: string }) => {

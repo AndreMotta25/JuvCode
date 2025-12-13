@@ -556,6 +556,10 @@ export class IpcClient {
     await this.ipcRenderer.invoke("app:run-script", params);
   }
 
+  public async getAppScripts(appId: number): Promise<{ [key: string]: string }> {
+    return await this.ipcRenderer.invoke("app:get-scripts", { appId });
+  }
+
   // Respond to an app input request (y/n prompts)
   public async respondToAppInput(
     params: RespondToAppInputParams,

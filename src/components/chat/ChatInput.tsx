@@ -57,6 +57,7 @@ import { useVersions } from "@/hooks/useVersions";
 import { useAttachments } from "@/hooks/useAttachments";
 import { AttachmentsList } from "./AttachmentsList";
 import { DragDropOverlay } from "./DragDropOverlay";
+import { ScriptDropdown } from "./ScriptDropdown";
 import { FileAttachmentDropdown } from "./FileAttachmentDropdown";
 import { showError, showExtraFilesToast } from "@/lib/toast";
 import { ChatInputControls } from "../ChatInputControls";
@@ -343,6 +344,9 @@ export function ChatInput({ chatId }: { chatId?: number }) {
                 onFileSelect={handleFileSelect}
                 disabled={isStreaming}
               />
+              
+              {/* Scripts Dropdown */}
+              <ScriptDropdown />
               
               {/* Terminal Toggle Button */}
               <TerminalToggleButton />
