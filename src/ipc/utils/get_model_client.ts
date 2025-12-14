@@ -13,6 +13,7 @@ import type {
   UserSettings,
   VertexProviderSetting,
   AzureProviderSetting,
+  ZaiProviderSetting,
 } from "../../lib/schemas";
 import { getEnvVar } from "./read_env";
 import log from "electron-log";
@@ -383,6 +384,32 @@ function getRegularModelClient(
         apiKey: apiKey,
         region: getEnvVar("AWS_REGION") || "us-east-1",
       });
+      return {
+        modelClient: {
+          model: provider(model.name),
+          builtinProviderId: providerId,
+        },
+        backupModelClients: [],
+      };
+    }
+    case "zai": {
+      // Z.AI uses OpenAI-compatible API with thinking support
+      // Check if user wants to use coding plan URL
+      const zaiSettings = settings.providerSettings?.zai as ZaiProviderSetting;
+      const useCodingPlan = zaiSettings?.useCodingPlan ?? false;
+      
+      const baseURL = useCodingPlan 
+        ? "https://api.z.ai/api/coding/paas/v4"
+        : "https://api.z.ai/api/paas/v4";
+      
+      const provider = createOpenAICompatible({
+        name: "zai",
+        baseURL,
+        apiKey,
+      });
+      
+      logger.info(`Using Z.AI with ${useCodingPlan ? 'coding plan' : 'pay-per-use'} endpoint: ${baseURL}`);
+      
       return {
         modelClient: {
           model: provider(model.name),

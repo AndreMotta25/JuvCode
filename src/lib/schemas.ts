@@ -70,6 +70,7 @@ const providers = [
   "azure",
   "xai",
   "bedrock",
+  "zai",
 ] as const;
 
 export const cloudProviders = providers.filter(
@@ -111,6 +112,11 @@ export const VertexProviderSettingSchema = z.object({
   serviceAccountKey: SecretSchema.optional(),
 });
 
+export const ZaiProviderSettingSchema = z.object({
+  apiKey: SecretSchema.optional(),
+  useCodingPlan: z.boolean().optional(),
+});
+
 export const ProviderSettingSchema = z.union([
   // Must use more specific type first!
   // Zod uses the first type that matches.
@@ -123,6 +129,7 @@ export const ProviderSettingSchema = z.union([
   // so doing passthrough keeps these extra fields.
   AzureProviderSettingSchema.passthrough(),
   VertexProviderSettingSchema.passthrough(),
+  ZaiProviderSettingSchema.passthrough(),
   RegularProviderSettingSchema.passthrough(),
 ]);
 
@@ -135,6 +142,7 @@ export type RegularProviderSetting = z.infer<
 >;
 export type AzureProviderSetting = z.infer<typeof AzureProviderSettingSchema>;
 export type VertexProviderSetting = z.infer<typeof VertexProviderSettingSchema>;
+export type ZaiProviderSetting = z.infer<typeof ZaiProviderSettingSchema>;
 
 export const RuntimeModeSchema = z.enum(["web-sandbox", "local-node", "unset"]);
 export type RuntimeMode = z.infer<typeof RuntimeModeSchema>;

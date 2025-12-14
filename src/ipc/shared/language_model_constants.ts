@@ -4,6 +4,7 @@ export const PROVIDERS_THAT_SUPPORT_THINKING: (keyof typeof MODEL_OPTIONS)[] = [
   "google",
   "vertex",
   "auto",
+  "zai",
 ];
 
 export interface ModelOption {
@@ -408,6 +409,26 @@ export const MODEL_OPTIONS: Record<string, ModelOption[]> = {
       temperature: 0,
     },
   ],
+  zai: [
+    {
+      name: "glm-4.6",
+      displayName: "GLM-4.6",
+      description: "Z.AI's most advanced model with thinking capabilities",
+      maxOutputTokens: 32_000,
+      contextWindow: 200_000,
+      temperature: 1.0,
+      dollarSigns: 3,
+    },
+    {
+      name: "glm-4.5-air",
+      displayName: "GLM-4.5-Air",
+      description: "Z.AI's lightweight coding model",
+      maxOutputTokens: 32_000,
+      contextWindow: 200_000,
+      temperature: 1.0,
+      dollarSigns: 2,
+    },
+  ],
 };
 
 export const TURBO_MODELS: LanguageModel[] = [
@@ -445,6 +466,7 @@ export const PROVIDER_TO_ENV_VAR: Record<string, string> = {
   azure: "AZURE_API_KEY",
   xai: "XAI_API_KEY",
   bedrock: "AWS_BEARER_TOKEN_BEDROCK",
+  zai: "ZAI_API_KEY",
 };
 
 export const CLOUD_PROVIDERS: Record<
@@ -514,6 +536,12 @@ export const CLOUD_PROVIDERS: Record<
     websiteUrl: "https://console.aws.amazon.com/bedrock/",
     gatewayPrefix: "bedrock/",
     secondary: true,
+  },
+  zai: {
+    displayName: "Z.AI",
+    hasFreeTier: false,
+    websiteUrl: "https://z.ai/",
+    gatewayPrefix: "zai/",
   },
 };
 

@@ -15,6 +15,7 @@ import {
   UserSettings,
   AzureProviderSetting,
   VertexProviderSetting,
+  ZaiProviderSetting,
 } from "@/lib/schemas";
 
 import { ProviderSettingsHeader } from "./ProviderSettingsHeader";
@@ -105,6 +106,11 @@ export function ProviderSettingsPage({ provider }: ProviderSettingsPageProps) {
       vertexSettings?.serviceAccountKey?.value,
   );
 
+  const zaiSettings = settings?.providerSettings?.zai as
+    | ZaiProviderSetting
+    | undefined;
+  const useCodingPlan = zaiSettings?.useCodingPlan ?? false;
+
   const isAzureConfigured =
     provider === "azure"
       ? azureHasSavedSettings || azureHasEnvConfiguration
@@ -183,6 +189,26 @@ export function ProviderSettingsPage({ provider }: ProviderSettingsPageProps) {
       });
     } catch (error: any) {
       showError(`Error toggling Dyad Pro: ${error}`);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // --- Toggle Z.AI Coding Plan Handler ---
+  const handleToggleZaiCodingPlan = async (enabled: boolean) => {
+    setIsSaving(true);
+    try {
+      await updateSettings({
+        providerSettings: {
+          ...settings?.providerSettings,
+          zai: {
+            ...settings?.providerSettings?.zai,
+            useCodingPlan: enabled,
+          },
+        },
+      });
+    } catch (error: any) {
+      showError(`Error toggling Z.AI Coding Plan: ${error}`);
     } finally {
       setIsSaving(false);
     }
@@ -322,6 +348,22 @@ export function ProviderSettingsPage({ provider }: ProviderSettingsPageProps) {
             <Switch
               checked={settings?.enableDyadPro}
               onCheckedChange={handleToggleDyadPro}
+              disabled={isSaving}
+            />
+          </div>
+        )}
+
+        {provider === "zai" && !settingsLoading && (
+          <div className="mt-6 flex items-center justify-between p-4 bg-(--background-lightest) rounded-lg border">
+            <div>
+              <h3 className="font-medium">Usar Plano Coding</h3>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                Ative para usar o plano coding com uso ilimitado
+              </p>
+            </div>
+            <Switch
+              checked={useCodingPlan}
+              onCheckedChange={handleToggleZaiCodingPlan}
               disabled={isSaving}
             />
           </div>
