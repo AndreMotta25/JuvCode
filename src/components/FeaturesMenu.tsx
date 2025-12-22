@@ -67,6 +67,28 @@ export function FeaturesMenu() {
               onCheckedChange={toggleAdaptiveContext}
             />
           </div>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="smart-search">Smart Search</Label>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Info className="h-4 w-4 cursor-help text-muted-foreground" />
+                </TooltipTrigger>
+                <TooltipContent side="right" className="max-w-72">
+                  Busca híbrida (Palavras-chave + Vetores) para encontrar arquivos mais relevantes.
+                </TooltipContent>
+              </Tooltip>
+            </div>
+            <Switch
+              id="smart-search"
+              checked={Boolean(settings?.smartSearchEnabled)}
+              onCheckedChange={async (checked) => {
+                await updateSettings({
+                  smartSearchEnabled: checked,
+                });
+              }}
+            />
+          </div>
         </div>
       </PopoverContent>
     </Popover>

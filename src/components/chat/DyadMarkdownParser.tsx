@@ -25,6 +25,7 @@ import { DyadWebSearch } from "./DyadWebSearch";
 import { DyadWebCrawl } from "./DyadWebCrawl";
 import { DyadCodeSearchResult } from "./DyadCodeSearchResult";
 import { DyadCodeSearch } from "./DyadCodeSearch";
+import { DyadSmartContext } from "./DyadSmartContext";
 import { DyadRead } from "./DyadRead";
 import { mapActionToButton } from "./ChatInput";
 import { SuggestedAction } from "@/lib/schemas";
@@ -138,6 +139,7 @@ function preprocessUnclosedTags(content: string): {
     "dyad-web-search-result",
     "dyad-web-search",
     "dyad-web-crawl",
+    "dyad-smart-context",
     "dyad-read",
     "think",
     "dyad-command",
@@ -214,6 +216,7 @@ function parseCustomTags(content: string): ContentPiece[] {
     "dyad-web-crawl",
     "dyad-code-search-result",
     "dyad-code-search",
+    "dyad-smart-context",
     "dyad-read",
     "think",
     "dyad-command",
@@ -345,6 +348,12 @@ function renderCustomTag(
         >
           {content}
         </DyadCodeSearch>
+      );
+    case "dyad-smart-context":
+      return (
+        <DyadSmartContext>
+          {content}
+        </DyadSmartContext>
       );
     case "dyad-code-search-result":
       return (

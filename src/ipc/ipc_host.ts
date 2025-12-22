@@ -33,6 +33,7 @@ import { registerHelpBotHandlers } from "./handlers/help_bot_handlers";
 import { registerMcpHandlers } from "./handlers/mcp_handlers";
 import { registerSecurityHandlers } from "./handlers/security_handlers";
 import { registerTerminalHandlers } from "./handlers/terminal_handlers";
+import { registerVectorHandlers } from "./handlers/vector_handlers";
 
 export function registerIpcHandlers() {
   // Register all IPC handlers by category
@@ -71,4 +72,5 @@ export function registerIpcHandlers() {
   registerMcpHandlers();
   registerSecurityHandlers();
   registerTerminalHandlers();
+  registerVectorHandlers();
 }

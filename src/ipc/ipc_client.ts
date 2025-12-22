@@ -1422,4 +1422,9 @@ export class IpcClient {
   public async clearTerminal(sessionId: string): Promise<{ success: boolean; error?: string }> {
     return this.ipcRenderer.invoke("terminal:clear", { sessionId });
   }
+
+  // --- Vector Search ---
+  public async resetVectorIndex(appId: number): Promise<void> {
+    await this.ipcRenderer.invoke("vector:reset-index", appId);
+  }
 }

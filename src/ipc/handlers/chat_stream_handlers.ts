@@ -30,6 +30,7 @@ import {
   extractCodebase,
   readFileWithCache,
 } from "../../utils/codebase";
+import { buildIntelligentContext } from "../../utils/intelligentContext";
 import {
   dryRunSearchReplace,
   processFullResponseActions,
@@ -478,10 +479,57 @@ ${componentSnippet}
             : validateChatContext(updatedChat.app.chatContext);
 
         // Extract codebase for current app
-        const { formattedOutput: codebaseInfo, files } = await extractCodebase({
-          appPath,
-          chatContext,
-        });
+        let codebaseInfo = "";
+        let files: CodebaseFile[] = [];
+
+        if (settings.smartSearchEnabled) {
+          logger.log(`🧠 Smart Search habilitado (chat), buscando contexto inteligente para: "${req.prompt}"`);
+          const intelligentContext = await buildIntelligentContext(appPath, req.prompt, updatedChat.app.id);
+          
+          // Generate visible summary for the user (using custom tag for collapsible UI)
+          const smartContextData = intelligentContext.files.map(f => ({
+            path: f.path,
+            score: f.relevanceScore,
+            keywords: f.matchedKeywords
+          }));
+          
+          fullResponse = `<dyad-smart-context>${JSON.stringify(smartContextData)}</dyad-smart-context>\n\n`;
+
+
+          files = intelligentContext.files.map(f => ({
+            path: f.path,
+            content: f.content,
+            focused: true 
+          }));
+
+          codebaseInfo = files
+            .map(file => `<dyad-file path="${file.path}">${file.content}</dyad-file>`)
+            .join("\n\n");
+            
+          logger.log(`✅ Contexto inteligente usado com ${files.length} arquivos`);
+        } else if (settings.useAdaptiveContext) {
+           // Se Adaptive Context estiver ativado (mas Smart Search não), usamos a lógica de Adaptive/Versioned Files
+           // Precisamos extrair os arquivos base primeiro para que o 'files' não fique vazio
+           const result = await extractCodebase({
+            appPath,
+            chatContext,
+          });
+          
+          files = result.files;
+          codebaseInfo = result.formattedOutput;
+          
+          logger.log(`🧠 Adaptive Context habilitado. Arquivos base extraídos: ${files.length}`);
+          if (files.length === 0) {
+              logger.warn("⚠️ Adaptive Context: Nenhum arquivo encontrado! Verifique o chatContext.");
+          }
+        } else {
+          const result = await extractCodebase({
+            appPath,
+            chatContext,
+          });
+          codebaseInfo = result.formattedOutput;
+          files = result.files;
+        }
 
         // For smart context and selected component, we will mark the selected component's file as focused.
         // This means that we don't do the regular smart context handling, but we'll allow fetching

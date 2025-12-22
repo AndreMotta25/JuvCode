@@ -150,6 +150,9 @@ const validInvokeChannels = [
   // App script execution
   "app:run-script",
   "app:get-scripts",
+  // Vector channels
+  "vector:reset-index",
+  "vector:force-index",
   // Test-only channels
   // These should ALWAYS be guarded with IS_TEST_BUILD in the main process.
   // We can't detect with IS_TEST_BUILD in the preload script because

@@ -225,3 +225,23 @@ export const mcpToolConsents = sqliteTable(
   },
   (table) => [unique("uniq_mcp_consent").on(table.serverId, table.toolName)],
 );
+
+export const fileEmbeddings = sqliteTable("file_embeddings", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  appId: integer("app_id")
+    .notNull()
+    .references(() => apps.id, { onDelete: "cascade" }),
+  filePath: text("file_path").notNull(),
+  fileHash: text("file_hash").notNull(),
+  embedding: text("embedding", { mode: "json" }).$type<number[]>().notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp" })
+    .notNull()
+    .default(sql`(unixepoch())`),
+});
+
+export const fileEmbeddingsRelations = relations(fileEmbeddings, ({ one }) => ({
+  app: one(apps, {
+    fields: [fileEmbeddings.appId],
+    references: [apps.id],
+  }),
+}));

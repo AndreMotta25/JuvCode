@@ -4,6 +4,7 @@ import {
   PlusCircle,
   GitBranch,
   Info,
+  Database,
 } from "lucide-react";
 import { PanelRightClose } from "lucide-react";
 import { useAtom, useAtomValue } from "jotai";
@@ -78,6 +79,16 @@ export function ChatHeader({
     await renameBranch({ oldBranchName: "master", newBranchName: "main" });
 
     showSuccess("Master branch renamed to main");
+  };
+
+  const handleResetEmbeddings = async () => {
+    if (!appId) return;
+    try {
+        await IpcClient.getInstance().resetVectorIndex(appId);
+        showSuccess('Smart Index reset successfully. It will be rebuilt on next search.');
+    } catch (err) {
+        showError(`Failed to reset index: ${err}`);
+    }
   };
 
   const handleNewChat = async () => {
@@ -199,6 +210,23 @@ export function ChatHeader({
               ? "..."
               : `Version ${versions.length}${versionPostfix}`}
           </Button>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={handleResetEmbeddings}
+                    className="hidden @2xs:flex"
+                >
+                    <Database size={16} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                Reset Smart Search Index
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
 
         <button

@@ -247,6 +247,7 @@ export const UserSettingsSchema = z.object({
   enableProSmartFilesContextMode: z.boolean().optional(),
   enableProWebSearch: z.boolean().optional(),
   adaptiveContextEnabled: z.boolean().optional(),
+  smartSearchEnabled: z.boolean().optional(),
   proSmartContextOption: z
     .enum(["balanced", "conservative", "deep"])
     .optional(),

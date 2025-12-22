@@ -35,6 +35,12 @@ const ignore = (file: string) => {
   if (file.startsWith("/node_modules/better-sqlite3")) {
     return false;
   }
+  if (file.startsWith("/node_modules/onnxruntime-node")) {
+    return false;
+  }
+  if (file.startsWith("/node_modules/@xenova")) {
+    return false;
+  }
   if (file.startsWith("/node_modules/bindings")) {
     return false;
   }
