@@ -17,9 +17,17 @@ import { useSettings } from "@/hooks/useSettings";
 export function FeaturesMenu() {
   const { settings, updateSettings } = useSettings();
 
-  const toggleAdaptiveContext = () => {
+  const toggleAdaptiveContext = (checked: boolean) => {
     updateSettings({
-      adaptiveContextEnabled: !settings?.adaptiveContextEnabled,
+      adaptiveContextEnabled: checked,
+      ...(checked ? { smartSearchEnabled: false } : {}),
+    });
+  };
+
+  const toggleSmartSearch = (checked: boolean) => {
+    updateSettings({
+      smartSearchEnabled: checked,
+      ...(checked ? { adaptiveContextEnabled: false } : {}),
     });
   };
 
@@ -82,11 +90,7 @@ export function FeaturesMenu() {
             <Switch
               id="smart-search"
               checked={Boolean(settings?.smartSearchEnabled)}
-              onCheckedChange={async (checked) => {
-                await updateSettings({
-                  smartSearchEnabled: checked,
-                });
-              }}
+              onCheckedChange={toggleSmartSearch}
             />
           </div>
         </div>

@@ -13,6 +13,7 @@ import { getDyadAppPath } from "../../paths/paths";
 import log from "electron-log";
 import { extractCodebase } from "../../utils/codebase";
 import { buildMinimalContext } from "../../utils/minimalContext";
+import { buildIntelligentContext } from "../../utils/intelligentContext";
 import { getSupabaseContext } from "../../supabase_admin/supabase_context";
 
 import { TokenCountParams , TokenCountResult } from "../ipc_types";
@@ -98,60 +99,87 @@ export function registerTokenCountHandlers() {
       let codebaseInfo = "";
       let codebaseTokens = 0;
       let usingMinimalContext = false;
+      let optimizationMessage = "";
 
       if (chat.app) {
         const appPath = getDyadAppPath(chat.app.path);
         
-        // Usa contexto mínimo se tokens estão muito altos
-        const { formattedOutput, files } = await extractCodebase({
-          appPath,
-          chatContext: validateChatContext(chat.app.chatContext),
-        });
-        
-        codebaseTokens = estimateTokens(formattedOutput);
-        
-        // Se tokens muito altos, usa contexto mínimo (apenas quando Adaptive Context está habilitado)
-        if (settings.adaptiveContextEnabled && codebaseTokens > 8000) {
-          logger.log(`⚠️ Contexto muito grande (${codebaseTokens} tokens), usando modo mínimo...`);
-          
-          const minimalContext = await buildMinimalContext(appPath, req.input || "context analysis");
-          
-          codebaseInfo = minimalContext.files
-            .map(file => `<dyad-file path="${file.path}">${file.content}</dyad-file>`)
-            .join("\n\n");
-          
-          codebaseTokens = minimalContext.totalTokens;
-          usingMinimalContext = true;
-          
-          logger.log(`✅ Contexto mínimo: ${codebaseTokens} tokens (redução de ~${Math.round((1 - codebaseTokens/estimateTokens(formattedOutput)) * 100)}%)`);
-        } else {
-          codebaseInfo = formattedOutput;
-          
-          // Quando Adaptive Context está desabilitado, calcular tokens com base nos arquivos para refletir base completa
-          if (!settings.adaptiveContextEnabled) {
-            codebaseTokens = estimateTokens(
-              files
-                .map(
-                  (file) => `<dyad-file=${file.path}>${file.content}</dyad-file>`,
-                )
-                .join("\n\n"),
-            );
-          } else if (settings.enableDyadPro && settings.enableProSmartFilesContextMode) {
-            codebaseTokens = estimateTokens(
-              files
-                // It doesn't need to be the exact format but it's just to get a token estimate
-                .map(
-                  (file) => `<dyad-file=${file.path}>${file.content}</dyad-file>`,
-                )
-                .join("\n\n"),
-            );
+        if (settings.smartSearchEnabled) {
+          if (req.input && req.input.trim().length > 2) {
+             // Smart Context com input
+             logger.log(`🧠 Smart Search enabled (token count), calculating intelligent context for: "${req.input}"`);
+             const intelligentContext = await buildIntelligentContext(appPath, req.input, chat.app.id);
+             
+             const files = intelligentContext.files;
+             codebaseInfo = files
+               .map(file => `<dyad-file path="${file.path}">${file.content}</dyad-file>`)
+               .join("\n\n");
+             
+             codebaseTokens = estimateTokens(codebaseInfo);
+             usingMinimalContext = true;
+             optimizationMessage = "Smart Context ativo";
+             
+             logger.log(`✅ Smart Context: ${codebaseTokens} tokens (${files.length} files)`);
           } else {
-            codebaseTokens = estimateTokens(codebaseInfo);
+             // Smart Context SEM input suficiente
+             codebaseTokens = 0; 
+             usingMinimalContext = true;
+             optimizationMessage = "Smart Context: aguardando input...";
+             logger.log(`🧠 Smart Search enabled, waiting for input...`);
           }
+        } else {
+            // Usa contexto mínimo se tokens estão muito altos
+            const { formattedOutput, files } = await extractCodebase({
+              appPath,
+              chatContext: validateChatContext(chat.app.chatContext),
+            });
+            
+            codebaseTokens = estimateTokens(formattedOutput);
+            
+            // Se tokens muito altos, usa contexto mínimo (apenas quando Adaptive Context está habilitado)
+            if (settings.adaptiveContextEnabled && codebaseTokens > 8000) {
+              logger.log(`⚠️ Contexto muito grande (${codebaseTokens} tokens), usando modo mínimo...`);
+              
+              const minimalContext = await buildMinimalContext(appPath, req.input || "context analysis");
+              
+              codebaseInfo = minimalContext.files
+                .map(file => `<dyad-file path="${file.path}">${file.content}</dyad-file>`)
+                .join("\n\n");
+              
+              codebaseTokens = minimalContext.totalTokens;
+              usingMinimalContext = true;
+              optimizationMessage = "Contexto mínimo ativo";
+              
+              logger.log(`✅ Contexto mínimo: ${codebaseTokens} tokens (redução de ~${Math.round((1 - codebaseTokens/estimateTokens(formattedOutput)) * 100)}%)`);
+            } else {
+              codebaseInfo = formattedOutput;
+              
+              // Quando Adaptive Context está desabilitado, calcular tokens com base nos arquivos para refletir base completa
+              if (!settings.adaptiveContextEnabled) {
+                codebaseTokens = estimateTokens(
+                  files
+                    .map(
+                      (file) => `<dyad-file=${file.path}>${file.content}</dyad-file>`,
+                    )
+                    .join("\n\n"),
+                );
+              } else if (settings.enableDyadPro && settings.enableProSmartFilesContextMode) {
+                codebaseTokens = estimateTokens(
+                  files
+                    // It doesn't need to be the exact format but it's just to get a token estimate
+                    .map(
+                      (file) => `<dyad-file=${file.path}>${file.content}</dyad-file>`,
+                    )
+                    .join("\n\n"),
+                );
+              } else {
+                codebaseTokens = estimateTokens(codebaseInfo);
+              }
+            }
         }
         
         logger.log(
-          `Extracted codebase information from ${appPath}, tokens: ${codebaseTokens}${usingMinimalContext ? " (minimal mode)" : ""}`,
+          `Extracted codebase information from ${appPath}, tokens: ${codebaseTokens}${usingMinimalContext ? " (minimal/smart mode)" : ""}`,
         );
       }
 
@@ -187,7 +215,7 @@ export function registerTokenCountHandlers() {
         mentionedAppsTokens;
 
       // Detecta se está usando contexto mínimo
-      const isUsingMinimalContext = codebaseTokens < 3000 && codebaseTokens > 0;
+      const isUsingMinimalContext = (codebaseTokens < 3000 && codebaseTokens > 0) || usingMinimalContext;
       
       return {
         totalTokens,

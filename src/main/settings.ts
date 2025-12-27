@@ -155,6 +155,14 @@ export function writeSettings(settings: Partial<UserSettings>): void {
     const filePath = getSettingsFilePath();
     const currentSettings = readSettings();
     const newSettings = { ...currentSettings, ...settings };
+
+    // Enforce mutual exclusion between adaptiveContextEnabled and smartSearchEnabled
+    if (settings.adaptiveContextEnabled === true) {
+      newSettings.smartSearchEnabled = false;
+    } else if (settings.smartSearchEnabled === true) {
+      newSettings.adaptiveContextEnabled = false;
+    }
+
     if (newSettings.githubAccessToken) {
       newSettings.githubAccessToken = encrypt(
         newSettings.githubAccessToken.value,

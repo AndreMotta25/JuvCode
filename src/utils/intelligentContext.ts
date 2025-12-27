@@ -118,7 +118,7 @@ function getFileType(filePath: string): string {
 }
 
 /**
- * Constrói contexto inteligente baseado em busca
+ * Constrói contexto inteligente combinado (Vetorial + Keywords)
  */
 export async function buildIntelligentContext(
   appPath: string,
@@ -132,16 +132,65 @@ export async function buildIntelligentContext(
     relevanceScore: number;
     matchedKeywords: string[];
   }>;
-  searchMethod: 'intelligent' | 'fallback';
+  searchMethod: 'intelligent' | 'hybrid' | 'fallback';
   totalFiles: number;
 }> {
   try {
-    // Busca vetorial
-    const searchResults = await intelligentFileSearch(appPath, query, appId, maxFiles);
+    // 1. Busca Vetorial (Semântica)
+    const vectorResultsPromise = intelligentFileSearch(appPath, query, appId, maxFiles);
     
-    // Se não encontrou nada na busca vetorial, tenta o fallback
-    if (searchResults.length === 0) {
-      console.log('Busca vetorial não retornou resultados, tentando fallback...');
+    // 2. Busca por Palavras-chave (Lexical - Nome e Conteúdo)
+    const keywordResultsPromise = keywordContentSearch(appPath, query, maxFiles);
+
+    const [vectorResults, keywordResults] = await Promise.all([
+      vectorResultsPromise,
+      keywordResultsPromise
+    ]);
+    
+    console.log(`Busca Híbrida: ${vectorResults.length} vetoriais, ${keywordResults.length} por keywords`);
+
+    // 3. Combinar e Dedup
+    const combinedMap = new Map<string, {
+      path: string;
+      content: string;
+      relevanceScore: number;
+      matchedKeywords: string[];
+    }>();
+
+    // Adiciona resultados vetoriais (peso base alto se for bom match)
+    for (const res of vectorResults) {
+        try {
+            const fullPath = path.join(appPath, res.path);
+            const content = await fsAsync.readFile(fullPath, 'utf-8');
+            combinedMap.set(res.path, {
+                path: res.path,
+                content,
+                relevanceScore: res.relevanceScore, // Score do vetor (0-100)
+                matchedKeywords: res.matchedKeywords
+            });
+        } catch(e) {}
+    }
+
+    // Adiciona/Mescla resultados de keyword
+    for (const res of keywordResults) {
+        if (combinedMap.has(res.path)) {
+            // Se já existe, aumenta o score (reforço)
+            const existing = combinedMap.get(res.path)!;
+            existing.relevanceScore += res.relevanceScore * 0.5; // Boost se aparecer nos dois
+            existing.matchedKeywords = [...new Set([...existing.matchedKeywords, ...res.matchedKeywords])];
+        } else {
+            combinedMap.set(res.path, res);
+        }
+    }
+
+    // Ordenar por score final
+    let finalResults = Array.from(combinedMap.values())
+        .sort((a, b) => b.relevanceScore - a.relevanceScore)
+        .slice(0, maxFiles);
+
+    // Se ainda não tiver nada, tenta o fallback antigo (glob simples)
+    if (finalResults.length === 0) {
+      console.log('Busca híbrida falhou, tentando fallback simples...');
       const fallbackResults = await fallbackGlobSearch(appPath, query, maxFiles);
       return {
         files: fallbackResults,
@@ -150,32 +199,19 @@ export async function buildIntelligentContext(
       };
     }
 
-    // Constrói contexto com os arquivos encontrados
-    const contextFiles = [];
-    const includedPaths = new Set<string>();
+    // Expansão de Dependências (Imports)
+    const includedPaths = new Set(finalResults.map(r => r.path));
+    const expandedResults = [...finalResults];
 
-    for (const result of searchResults) {
-      if (includedPaths.has(result.path)) continue;
-
-      try {
-        const fullPath = path.join(appPath, result.path);
-        const content = await fsAsync.readFile(fullPath, 'utf-8');
-        
-        contextFiles.push({
-          path: result.path,
-          content: content,
-          relevanceScore: result.relevanceScore,
-          matchedKeywords: result.matchedKeywords
-        });
-        includedPaths.add(result.path);
-
-        // Tenta encontrar imports e incluir arquivos relacionados (Recursive Dependency Resolution)
-        if (result.relevanceScore > 20) {
-             const importMatches = content.match(/from\s+['"](\.[^'"]+)['"]/g) || [];
+    for (const result of finalResults) {
+        // Só expande se tiver score razoável
+        if (result.relevanceScore > 30) {
+             const importMatches = result.content.match(/from\s+['"](\.[^'"]+)['"]/g) || [];
              for (const importStr of importMatches) { 
                 try {
                     const importPath = importStr.match(/['"](\.[^'"]+)['"]/)?.[1];
                     if (importPath) {
+                        const fullPath = path.join(appPath, result.path);
                         const dir = path.dirname(fullPath);
                         let resolvedPath = path.resolve(dir, importPath);
                         
@@ -194,10 +230,11 @@ export async function buildIntelligentContext(
                         if (!includedPaths.has(relPath) && !relPath.startsWith('..')) {
                              if (await fsAsync.stat(resolvedPath).catch(() => false)) {
                                  const importContent = await fsAsync.readFile(resolvedPath, 'utf-8');
-                                 contextFiles.push({
+                                 // Adiciona como dependência com score menor
+                                 expandedResults.push({
                                     path: relPath,
                                     content: importContent,
-                                    relevanceScore: result.relevanceScore * 0.5,
+                                    relevanceScore: result.relevanceScore * 0.4, // 40% do score do pai
                                     matchedKeywords: ['dependency']
                                  });
                                  includedPaths.add(relPath);
@@ -207,16 +244,12 @@ export async function buildIntelligentContext(
                 } catch (e) {}
             }
         }
-
-      } catch (error) {
-        console.warn(`Erro ao ler arquivo ${result.path}:`, error);
-      }
     }
 
     return {
-      files: contextFiles,
-      searchMethod: 'intelligent',
-      totalFiles: searchResults.length
+      files: expandedResults.slice(0, maxFiles + 5), // Permite um pouco mais se tiver deps
+      searchMethod: 'hybrid',
+      totalFiles: expandedResults.length
     };
 
   } catch (error) {
@@ -236,7 +269,8 @@ const STOP_WORDS = new Set([
   'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by',
   'o', 'a', 'os', 'as', 'um', 'uma', 'e', 'ou', 'mas', 'em', 'no', 'na', 'de', 'da', 'do', 'com', 'por', 'para', 'que', 'se',
   'eu', 'voce', 'ele', 'ela', 'isso', 'aquilo', 'estou', 'esta', 'está', 'como', 'onde', 'quando', 'quem', 'qual',
-  'mexer', 'alterar', 'mudar', 'criar', 'fazer', 'verificar', 'checar', 'analisar'
+  'mexer', 'alterar', 'mudar', 'criar', 'fazer', 'verificar', 'checar', 'analisar', 'implementar', 'adicionar', 'remover',
+  'function', 'const', 'var', 'let', 'return', 'import', 'export', 'class', 'interface', 'type', 'async', 'await'
 ]);
 
 /**
@@ -247,13 +281,15 @@ function extractKeywords(text: string): string[] {
     .replace(/[^\w\s]/g, ' ')
     .split(/\s+/)
     .filter(word => word.length > 2 && !STOP_WORDS.has(word))
-    .slice(0, 10); // Máximo 10 palavras
+    // Prioriza palavras maiores ou que pareçam identificadores
+    .sort((a, b) => b.length - a.length) 
+    .slice(0, 8); // Máximo 8 palavras
 }
 
 /**
- * Fallback com busca por padrões glob
+ * Busca por palavras-chave no NOME e no CONTEÚDO
  */
-async function fallbackGlobSearch(
+async function keywordContentSearch(
   appPath: string,
   query: string,
   maxFiles: number
@@ -266,6 +302,8 @@ async function fallbackGlobSearch(
   const keywords = extractKeywords(query);
   if (keywords.length === 0) return [];
 
+  console.log(`Keywords extraídas: ${keywords.join(', ')}`);
+
   const results: Array<{
     path: string;
     content: string;
@@ -274,61 +312,102 @@ async function fallbackGlobSearch(
   }> = [];
 
   try {
-    const patterns = [
-      `**/*${keywords[0]}*`,
-      `**/*.{ts,tsx,js,jsx,py,java,cs}`
-    ];
-
-    for (const pattern of patterns) {
-      const matches = await glob(pattern, {
+    // 1. Busca por glob (focada em nomes de arquivos)
+    // Busca arquivos que contenham QUALQUER keyword no nome
+    const globPromises = keywords.map(kw => glob(`**/*${kw}*`, {
         cwd: appPath,
         nodir: true,
-        ignore: [
-          '**/node_modules/**',
-          '**/.git/**',
-          '**/dist/**',
-          '**/build/**'
-        ]
-      });
+        ignore: ['**/node_modules/**', '**/.git/**', '**/dist/**', '**/build/**', '**/*.json', '**/*.lock']
+    }));
 
-      for (const match of matches.slice(0, 20)) {
-        try {
-          const filePath = path.join(appPath, match);
-          const content = await fsAsync.readFile(filePath, 'utf-8');
-          const relativePath = path.relative(appPath, filePath);
-          
-          let score = 0;
-          const matchedKeywords: string[] = [];
-          
-          keywords.forEach(keyword => {
-            if (match.toLowerCase().includes(keyword)) {
-              score += 10;
-              matchedKeywords.push(keyword);
-            }
-          });
+    const globResultsArrays = await Promise.all(globPromises);
+    const globMatches = new Set(globResultsArrays.flat());
 
-          if (score > 0) {
-            results.push({
-              path: relativePath,
-              content: content,
-              relevanceScore: score,
-              matchedKeywords
-            });
-          }
-        } catch (error) {}
-      }
+    // 2. Leitura e busca por conteúdo
+    // Para otimizar, limitamos a busca de conteúdo a um conjunto de arquivos relevantes (ex: src/**)
+    // Se globMatches for muito pequeno, expandimos a busca de conteúdo
+    let filesToScan: string[] = Array.from(globMatches);
+    
+    // Se tivermos poucos matches por nome, adicionamos todos os arquivos fonte para scan de conteúdo
+    if (filesToScan.length < 20) {
+        const allSourceFiles = await glob('src/**/*.{ts,tsx,js,jsx,py,java,go,rs}', {
+            cwd: appPath,
+            nodir: true,
+            ignore: ['**/node_modules/**', '**/*.test.*', '**/*.spec.*']
+        });
+        filesToScan = [...new Set([...filesToScan, ...allSourceFiles])];
     }
+
+    // Limita para não matar a performance
+    filesToScan = filesToScan.slice(0, 200);
+
+    await Promise.all(filesToScan.map(async (relPath) => {
+        try {
+            const filePath = path.join(appPath, relPath);
+            const content = await fsAsync.readFile(filePath, 'utf-8');
+            const lowerContent = content.toLowerCase();
+            const lowerPath = relPath.toLowerCase();
+            
+            let score = 0;
+            const matchedKeywords: string[] = [];
+            
+            keywords.forEach(keyword => {
+                let keywordScore = 0;
+                
+                // Match no nome do arquivo (Peso Alto)
+                if (lowerPath.includes(keyword)) {
+                    keywordScore += 30; // Peso alto para nome
+                    // Bonus para match exato ou início
+                    if (lowerPath.endsWith(`/${keyword}.ts`) || lowerPath.endsWith(`/${keyword}.tsx`)) keywordScore += 20;
+                }
+                
+                // Match no conteúdo (Peso Médio)
+                // Conta ocorrências simples (até um limite)
+                const occurrences = lowerContent.split(keyword).length - 1;
+                if (occurrences > 0) {
+                    keywordScore += Math.min(occurrences * 2, 20); // Max 20 pts por conteúdo
+                }
+
+                if (keywordScore > 0) {
+                    score += keywordScore;
+                    matchedKeywords.push(keyword);
+                }
+            });
+
+            if (score > 10) { // Threshold mínimo
+                results.push({
+                    path: relPath,
+                    content: content,
+                    relevanceScore: score,
+                    matchedKeywords
+                });
+            }
+        } catch (error) {}
+    }));
+
   } catch (error) {
-    console.error('Erro no fallback glob search:', error);
+    console.error('Erro na busca por keywords:', error);
   }
 
-  const uniqueResults = results.filter((result, index, self) => 
-    index === self.findIndex(r => r.path === result.path)
-  );
-
-  return uniqueResults
+  return results
     .sort((a, b) => b.relevanceScore - a.relevanceScore)
     .slice(0, maxFiles);
+}
+
+/**
+ * Fallback com busca por padrões glob (usado apenas se vector falhar)
+ */
+async function fallbackGlobSearch(
+  appPath: string,
+  query: string,
+  maxFiles: number
+): Promise<Array<{
+  path: string;
+  content: string;
+  relevanceScore: number;
+  matchedKeywords: string[];
+}>> {
+    return keywordContentSearch(appPath, query, maxFiles);
 }
 
 export function clearSearchCache(): void {

@@ -63,11 +63,58 @@ export class VectorStore {
     await this.init();
     if (!this.extractor) throw new Error('Model not initialized');
     
-    // Limit text length to avoid token limit errors (384 tokens approx)
-    const truncatedText = text.slice(0, 1000); 
+    // Chunking logic to handle large files
+    // 512 characters per chunk with 100 overlap
+    const CHUNK_SIZE = 512;
+    const OVERLAP = 100;
     
-    const output = await this.extractor(truncatedText, { pooling: 'mean', normalize: true });
-    return Array.from(output.data);
+    if (text.length <= CHUNK_SIZE) {
+        const output = await this.extractor(text, { pooling: 'mean', normalize: true });
+        return Array.from(output.data);
+    }
+
+    const chunks: string[] = [];
+    for (let i = 0; i < text.length; i += (CHUNK_SIZE - OVERLAP)) {
+        chunks.push(text.slice(i, i + CHUNK_SIZE));
+        // Limit to reasonable number of chunks to prevent freezing
+        if (chunks.length >= 30) break; // ~15k chars coverage
+    }
+
+    // Embed all chunks
+    const embeddings = await Promise.all(chunks.map(chunk => 
+        this.extractor(chunk, { pooling: 'mean', normalize: true })
+    ));
+
+    // Mean pooling of chunk embeddings
+    const numChunks = embeddings.length;
+    const vectorSize = embeddings[0].data.length;
+    const combinedEmbedding = new Array(vectorSize).fill(0);
+
+    for (const emb of embeddings) {
+        for (let i = 0; i < vectorSize; i++) {
+            combinedEmbedding[i] += emb.data[i];
+        }
+    }
+
+    // Average
+    for (let i = 0; i < vectorSize; i++) {
+        combinedEmbedding[i] /= numChunks;
+    }
+
+    // Normalize final vector (L2 norm)
+    let norm = 0;
+    for (let i = 0; i < vectorSize; i++) {
+        norm += combinedEmbedding[i] * combinedEmbedding[i];
+    }
+    norm = Math.sqrt(norm);
+    
+    if (norm > 0) {
+        for (let i = 0; i < vectorSize; i++) {
+            combinedEmbedding[i] /= norm;
+        }
+    }
+
+    return combinedEmbedding;
   }
 
   private calculateHash(content: string): string {
