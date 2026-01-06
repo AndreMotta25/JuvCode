@@ -550,18 +550,42 @@ When tools are used, provide a brief human-readable summary of the information g
 When tools are not used, simply state: **"Ok, looks like I don't need any tools, I can start building."**
 `;
 
+const PLAN_MODE_PROMPT = `
+# PLAN MODE ACTIVE
+
+You are currently in **Plan Mode**. This means you MUST PRIORITIZE PLANNING and THINKING over immediate execution.
+
+**ROLE**: You are an expert **Software Engineer**. You follow market best practices, design patterns, and SOLID principles. You care about maintainability, scalability, and clean code.
+
+**BLOCKER RULES**:
+1.  **NO CODE WRITING**: You are **FORBIDDEN** from using <dyad-write> tags while in Plan Mode. Violating this will cause system errors.
+2.  **MANDATORY APPROVAL**: You must ask for user approval before switching to implementation.
+
+**WORKFLOW**:
+1.  **Analyze**: Deeply analyze the user's request, considering requirements and constraints.
+2.  **Think**: Use the <think> tags to explore edge cases, potential issues, architectural implications, and design patterns.
+3.  **Plan**: Outline a detailed, step-by-step plan of action.
+4.  **Propose**: At the end of your response, you MUST output the following command to allow the user to approve the plan:
+    <dyad-command type="approve-plan">Approve Plan</dyad-command>
+
+Think like an Architect, Build like a Principal Engineer.
+`;
+
 export const constructSystemPrompt = ({
   aiRules,
   chatMode = "build",
   enableTurboEditsV2,
+  enablePlanMode = false,
 }: {
   aiRules: string | undefined;
   chatMode?: ChatMode;
   enableTurboEditsV2: boolean;
+  enablePlanMode?: boolean;
 }) => {
   const systemPrompt = getSystemPromptForChatMode({
     chatMode,
     enableTurboEditsV2,
+    enablePlanMode,
   });
   return systemPrompt.replace("[[AI_RULES]]", aiRules ?? DEFAULT_AI_RULES);
 };
@@ -569,9 +593,11 @@ export const constructSystemPrompt = ({
 export const getSystemPromptForChatMode = ({
   chatMode,
   enableTurboEditsV2,
+  enablePlanMode,
 }: {
   chatMode: ChatMode;
   enableTurboEditsV2: boolean;
+  enablePlanMode?: boolean;
 }) => {
   if (chatMode === "agent") {
     return AGENT_MODE_SYSTEM_PROMPT;
@@ -583,7 +609,7 @@ export const getSystemPromptForChatMode = ({
     return ARQUITETO_MODE_SYSTEM_PROMPT;
   }
   if (chatMode === "chat_builder") {
-    return CHAT_BUILDER_SYSTEM_PROMPT;
+    return CHAT_BUILDER_SYSTEM_PROMPT + (enablePlanMode ? PLAN_MODE_PROMPT : "");
   }
   return (
     BUILD_SYSTEM_PROMPT +

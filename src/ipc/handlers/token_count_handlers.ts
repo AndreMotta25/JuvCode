@@ -65,6 +65,7 @@ export function registerTokenCountHandlers() {
         aiRules: await readAiRules(getDyadAppPath(chat.app.path)),
         chatMode: settings.selectedChatMode,
         enableTurboEditsV2: isTurboEditsV2Enabled(settings),
+        enablePlanMode: settings.enablePlanMode,
       });
       let supabaseContext = "";
 

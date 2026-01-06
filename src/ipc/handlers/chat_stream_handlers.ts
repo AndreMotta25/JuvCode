@@ -587,6 +587,7 @@ ${componentSnippet}
               ? "build"
               : settings.selectedChatMode,
           enableTurboEditsV2: isTurboEditsV2Enabled(settings),
+          enablePlanMode: settings.enablePlanMode,
         });
 
         // Add information about mentioned apps if any
@@ -969,6 +970,7 @@ When image attachments are present, treat them as design references and extract 
               aiRules: await readAiRules(getDyadAppPath(updatedChat.app.path)),
               chatMode: settings.selectedChatMode,
               enableTurboEditsV2: false,
+              enablePlanMode: settings.enablePlanMode,
             }),
             files: files,
             dyadDisableFiles: true,
@@ -1062,6 +1064,7 @@ When image attachments are present, treat them as design references and extract 
                     aiRules: await readAiRules(getDyadAppPath(updatedChat.app.path)),
                     chatMode: "build",
                     enableTurboEditsV2: isTurboEditsV2Enabled(settings),
+                    enablePlanMode: settings.enablePlanMode,
                   }),
                 });
 
@@ -1112,6 +1115,7 @@ When image attachments are present, treat them as design references and extract 
                   aiRules: await readAiRules(getDyadAppPath(updatedChat.app.path)),
                   chatMode: "build",
                   enableTurboEditsV2: isTurboEditsV2Enabled(settings),
+                  enablePlanMode: settings.enablePlanMode,
                 }),
               });
 
@@ -1125,6 +1129,57 @@ When image attachments are present, treat them as design references and extract 
               fullResponse = followResult.fullResponse;
             } catch (e) {
               logger.warn("Failed to switch mode to build after architect token:", e);
+            }
+          }
+
+          if (
+            settings.selectedChatMode === "chat_builder" &&
+            fullResponse.includes("[[EXECUTE_PLAN]]")
+          ) {
+            try {
+              // Remove the token from the message
+              fullResponse = fullResponse.replace(/\[\[EXECUTE_PLAN\]\]/g, "");
+              await db
+                .update(messages)
+                .set({ content: fullResponse })
+                .where(eq(messages.id, placeholderAssistantMessage.id));
+
+              // Disable plan mode
+              writeSettings({ enablePlanMode: false });
+              settings.enablePlanMode = false;
+              safeSend(event.sender, "settings:updated", readSettings());
+
+              // Continue execution in build mode (without plan mode)
+              const { fullStream: buildFollowStream } = await simpleStreamText({
+                chatMessages: [
+                  ...chatMessages,
+                  { role: "assistant", content: fullResponse },
+                  {
+                    role: "user",
+                    content:
+                      "Plan approved. Proceed with implementation immediately. Generate the code now.",
+                  },
+                ],
+                modelClient,
+                files: files,
+                systemPromptOverride: constructSystemPrompt({
+                  aiRules: await readAiRules(getDyadAppPath(updatedChat.app.path)),
+                  chatMode: "chat_builder",
+                  enableTurboEditsV2: isTurboEditsV2Enabled(settings),
+                  enablePlanMode: false,
+                }),
+              });
+
+              const followResult = await processStreamChunks({
+                fullStream: buildFollowStream,
+                fullResponse,
+                abortController,
+                chatId: req.chatId,
+                processResponseChunkUpdate,
+              });
+              fullResponse = followResult.fullResponse;
+            } catch (e) {
+              logger.warn("Failed to switch mode after execute plan token:", e);
             }
           }
 

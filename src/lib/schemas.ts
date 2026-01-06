@@ -253,6 +253,7 @@ export const UserSettingsSchema = z.object({
   selectedTemplateId: z.string(),
   enableSupabaseWriteSqlMigration: z.boolean().optional(),
   selectedChatMode: ChatModeSchema.optional(),
+  enablePlanMode: z.boolean().optional(),
   acceptedCommunityCode: z.boolean().optional(),
   zoomLevel: ZoomLevelSchema.optional(),
 
@@ -330,7 +331,8 @@ export type SuggestedAction =
   | RestartAction
   | RefreshAction
   | KeepGoingAction
-  | RunScriptAction;
+  | RunScriptAction
+  | ApprovePlanAction;
 
 export interface RestartAppAction {
   id: "restart-app";
@@ -363,6 +365,10 @@ export interface RefreshAction {
 
 export interface KeepGoingAction {
   id: "keep-going";
+}
+
+export interface ApprovePlanAction {
+  id: "approve-plan";
 }
 
 export interface RunScriptAction {

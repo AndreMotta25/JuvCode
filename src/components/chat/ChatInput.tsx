@@ -627,6 +627,31 @@ function TerminalToggleButton() {
   );
 }
 
+function ApprovePlanButton() {
+  const { streamMessage } = useStreamChat();
+  const { updateSettings } = useSettings();
+  const chatId = useAtomValue(selectedChatIdAtom);
+
+  const onClick = () => {
+    if (!chatId) {
+      console.error("No chat id found");
+      return;
+    }
+    // Disable plan mode
+    updateSettings({ enablePlanMode: false });
+    
+    streamMessage({
+      prompt: "Plan approved. Proceed with implementation immediately.",
+      chatId,
+    });
+  };
+  return (
+    <SuggestionButton onClick={onClick} tooltipText="Approve plan and start coding">
+      Approve Plan & Code
+    </SuggestionButton>
+  );
+}
+
 export function mapActionToButton(action: SuggestedAction) {
   switch (action.id) {
     case "summarize-in-new-chat":
@@ -645,6 +670,8 @@ export function mapActionToButton(action: SuggestedAction) {
       return <RunScriptButton script={action.script} args={action.args} />;
     case "keep-going":
       return <KeepGoingButton />;
+    case "approve-plan":
+      return <ApprovePlanButton />;
     default:
       console.error(`Unsupported action: ${action.id}`);
       return (
